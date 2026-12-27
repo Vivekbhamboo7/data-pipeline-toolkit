@@ -5,7 +5,7 @@ Standard-library only: ingestion, schema validation, data-quality
 checks, transformations, SQL building, and incremental-load tracking.
 """
 
-from .ingestion import read_csv, read_json, read_json_lines, write_csv, write_json
+from .ingestion import read_csv, read_json, read_json_lines, read_jsonl, write_csv, write_json
 from .schema import Column, Schema, ValidationError, validate_rows
 from .quality import QualityReport, check_unique, run_quality_checks
 from .transform import (dedupe, cast_types, parse_dates, rename_columns,
@@ -20,7 +20,7 @@ from .pandas_adapter import rows_to_dataframe, dataframe_to_rows
 __version__ = "0.2.0"
 
 __all__ = [
-    "read_csv", "read_json", "read_json_lines", "write_csv", "write_json",
+    "read_csv", "read_json", "read_json_lines", "read_jsonl", "write_csv", "write_json",
     "Column", "Schema", "ValidationError", "validate_rows",
     "QualityReport", "check_unique", "run_quality_checks",
     "dedupe", "cast_types", "parse_dates", "rename_columns", "filter_rows",

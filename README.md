@@ -51,7 +51,7 @@ reporting), reimplemented in plain Python.
   consistently formatted logger and a JSON-driven pipeline loader.
 - **CLI** (`cli.py`) — `profile`, `convert`, `dedupe`,
   `value-counts` and `load` (into SQLite, with optional upsert key
-  and reject file) commands over CSV/JSON files.
+  and reject file) commands over CSV, JSON and JSON Lines (`.jsonl`/`.ndjson`) inputs.
 
 The core uses only the Python standard library (Python 3.10+), so it
 runs without installing dependencies. Pandas is optional and is only
@@ -154,6 +154,24 @@ python3 -m data_pipeline_toolkit value-counts sample_data/orders.csv status
 python3 -m data_pipeline_toolkit value-counts sample_data/orders.csv status --top 3 --percentages
 python3 -m data_pipeline_toolkit load sample_data/orders.csv app.db orders --primary-key order_id --rejects rejects.csv
 ```
+
+For JSON Lines, save one JSON object per line in `events.jsonl` (the
+`.ndjson` extension also works). Blank lines are skipped. For example:
+
+```text
+{"id": 1, "status": "ready"}
+{"id": 2, "status": "pending"}
+```
+
+```bash
+python3 -m data_pipeline_toolkit profile events.jsonl
+python3 -m data_pipeline_toolkit convert events.jsonl events.json
+```
+
+In Python, `read_jsonl("events.jsonl")` is an alias for the existing
+`read_json_lines` reader. Both report malformed or non-object lines with
+the physical line number (including blank lines). The CLI accepts JSON
+Lines as input; file output remains CSV or JSON.
 
 Preview a load by adding `--dry-run`. It reports the inserted, updated
 and rejected counts using an in-memory snapshot of the target database

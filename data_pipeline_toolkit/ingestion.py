@@ -79,6 +79,10 @@ def read_json_lines(path: str | Path, *, encoding: str = "utf-8") -> list[Row]:
     return rows
 
 
+# Short extension-based name; keep the existing reader and its behavior.
+read_jsonl = read_json_lines
+
+
 def write_json(rows: Iterable[Mapping[str, Any]], path: str | Path, *, indent: int = 2) -> Path:
     """Write rows to a JSON file as a list of objects."""
     path = Path(path)

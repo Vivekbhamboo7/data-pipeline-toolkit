@@ -11,6 +11,15 @@ _TRUE = {"true", "yes", "y", "1"}
 _FALSE = {"false", "no", "n", "0"}
 
 
+def _dedupe_value(value: Any) -> Any:
+    """Ignore object key order at any depth while preserving array order."""
+    if isinstance(value, dict):
+        return frozenset((k, _dedupe_value(v)) for k, v in value.items())
+    if isinstance(value, list):
+        return tuple(_dedupe_value(v) for v in value)
+    return repr(value)
+
+
 def dedupe(rows: Sequence[Mapping[str, Any]], key_columns: Sequence[str] | None = None,
            *, keep: str = "first") -> list[Row]:
     """Remove duplicate rows, optionally keyed on ``key_columns``.
@@ -26,7 +35,7 @@ def dedupe(rows: Sequence[Mapping[str, Any]], key_columns: Sequence[str] | None 
         if key_columns:
             key = tuple(row.get(c) for c in key_columns)
         else:
-            key = tuple(sorted((k, repr(v)) for k, v in row.items()))
+            key = tuple(sorted((k, _dedupe_value(v)) for k, v in row.items()))
         if key not in seen:
             order.append(key)
             seen[key] = dict(row)

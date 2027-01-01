@@ -264,6 +264,31 @@ class TestCli(unittest.TestCase):
             self.assertEqual(len(read_csv(out_csv)), 2)
             self.assertEqual(cli_main(["value-counts", str(src), "id"]), 0)
 
+    def test_csv_output_keeps_columns_first_seen_in_later_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.json"
+            out = Path(tmp) / "out.csv"
+            rows = [{"id": "1"}, {"note": "a,b", "id": "2", "amount": 0}]
+            write_json(rows + [rows[0]], src)
+            for command in ("convert", "dedupe"):
+                with self.subTest(command=command):
+                    self.assertEqual(cli_main([command, str(src), str(out)]), 0)
+                    actual = read_csv(out)
+                    self.assertEqual(list(actual[0]), ["id", "note", "amount"])
+                    expected = [{"id": "1", "note": "", "amount": ""},
+                                {"id": "2", "note": "a,b", "amount": "0"}]
+                    if command == "convert":
+                        expected.append(expected[0])
+                    self.assertEqual(actual, expected)
+
+    def test_convert_csv_after_empty_first_object(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.json"
+            out = Path(tmp) / "out.csv"
+            write_json([{}, {"id": "2"}], src)
+            self.assertEqual(cli_main(["convert", str(src), str(out)]), 0)
+            self.assertEqual(read_csv(out), [{"id": ""}, {"id": "2"}])
+
     def _value_counts(self, src, *options):
         output = io.StringIO()
         with redirect_stdout(output):

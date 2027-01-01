@@ -164,6 +164,10 @@ This option does not change the output format or apply to JSON inputs.
 The library's `read_csv("feed.tsv")` detects the extension too; an
 explicit `read_csv("feed.tsv", delimiter=",")` uses commas instead.
 
+When `convert` or `dedupe` writes CSV, the header includes all fields
+in the output rows in first-seen order. Missing fields become empty
+cells, so a field first seen in a later JSON object is preserved.
+
 Preview a load by adding `--dry-run`. It reports the inserted, updated
 and rejected counts using an in-memory snapshot of the target database
 when it exists. It leaves the target database and reject CSV unchanged.

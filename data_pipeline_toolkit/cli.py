@@ -37,7 +37,9 @@ def _read(path: str, delimiter: str | None = None) -> list[dict]:
 def _write(rows: list[dict], path: str) -> None:
     suffix = Path(path).suffix.lower()
     if suffix == ".csv":
-        write_csv(rows, path)
+        # JSON records can introduce new columns after the first row.
+        fields = list(dict.fromkeys(key for row in rows for key in row))
+        write_csv(rows, path, fieldnames=fields)
     elif suffix == ".json":
         write_json(rows, path)
     else:

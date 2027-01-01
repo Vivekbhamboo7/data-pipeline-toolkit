@@ -231,6 +231,10 @@ result = (
 print(result.summary())
 ```
 
+Casting an integer string such as `"9007199254740993"` to `int` preserves
+its exact value, so adjacent order IDs stay distinct during deduplication.
+Decimal and scientific notation still go through `float` before conversion.
+
 ### Define transformations in JSON
 
 Save this as `pipeline.json`:

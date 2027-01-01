@@ -41,7 +41,10 @@ def _cast_one(value: Any, target: str) -> Any:
     if target == "str":
         return str(value)
     if target == "int":
-        return int(float(value)) if isinstance(value, str) else int(value)
+        # A float can round distinct integer IDs to the same value above 2**53.
+        if isinstance(value, str) and any(c in value for c in ".eE"):
+            return int(float(value))
+        return int(value)
     if target == "float":
         return float(value)
     if target == "bool":

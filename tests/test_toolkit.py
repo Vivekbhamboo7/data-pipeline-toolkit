@@ -146,6 +146,19 @@ class TestTransform(unittest.TestCase):
         self.assertIs(out[0]["active"], True)
         self.assertIsNone(out[0]["note"])
 
+    def test_cast_preserves_distinct_large_order_ids(self):
+        ids = [9007199254740992, 9007199254740993, -9223372036854775808,
+               9223372036854775807]
+        rows = [{"order_id": str(value)} for value in ids]
+        cast = cast_types(rows, {"order_id": "int"})
+        self.assertEqual(len(dedupe(cast, ["order_id"])), len(ids))
+        self.assertEqual([row["order_id"] for row in cast], ids)
+
+    def test_integer_cast_still_accepts_decimal_and_exponent_strings(self):
+        rows = [{"n": value} for value in ("12.0", "-2.5", "1e3", "3E2")]
+        cast = cast_types(rows, {"n": "int"})
+        self.assertEqual([row["n"] for row in cast], [12, -2, 1000, 300])
+
     def test_cast_error_modes(self):
         with self.assertRaises(ValueError):
             cast_types([{"id": "abc"}], {"id": "int"})

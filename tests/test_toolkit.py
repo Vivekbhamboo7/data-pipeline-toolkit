@@ -217,6 +217,19 @@ class TestWatermark(unittest.TestCase):
             self.assertTrue(reloaded.reset("orders"))
             self.assertIsNone(reloaded.get("orders"))
 
+    def test_numeric_watermark_across_digit_boundaries(self):
+        rows = [{"id": 9}, {"id": 11}, {"id": 10}, {"id": None}, {}]
+        self.assertEqual(filter_new_rows(rows, "id", None), (rows, 11))
+        new, mark = filter_new_rows(rows, "id", 9)
+        self.assertEqual(new, [{"id": 11}, {"id": 10}])
+        self.assertEqual(mark, 11)
+        self.assertEqual(filter_new_rows(rows, "id", mark), ([], 11))
+
+    def test_older_batches_do_not_move_the_watermark_back(self):
+        for older, mark in [(11, 15), (-2.5, -1), ("2026-12-01", "2026-12-03")]:
+            with self.subTest(mark=mark):
+                self.assertEqual(filter_new_rows([{"v": older}], "v", mark), ([], mark))
+
     def test_filter_new_rows(self):
         rows = [{"d": "2026-12-01"}, {"d": "2026-12-03"}, {"d": None}]
         new, wm = filter_new_rows(rows, "d", "2026-12-01")

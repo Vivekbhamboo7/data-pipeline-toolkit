@@ -333,7 +333,10 @@ row 6, column 'amount': null value not allowed
 
 ### SQLite load with reject CSV
 
-`load_rows` validates rows before loading, writes invalid rows to a CSV with a `_reject_reason` column, and reports inserted, updated, and rejected counts:
+`load_rows` validates rows before loading, writes invalid rows to a CSV with a `_reject_reason` column, and reports inserted, updated, and rejected counts.
+For upserts, SQLite compares each key with the rows already in the table,
+including rows loaded earlier in the batch. For example, a CSV key `"01"`
+updates an existing integer key `1`. A dry run uses the same comparison.
 
 ```python
 import tempfile

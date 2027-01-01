@@ -205,26 +205,26 @@ def load_rows(db_path: str | Path, table: str,
                        f"VALUES ({placeholders}) "
                        f"ON CONFLICT ({', '.join(quote_identifier(k) for k in pk)}) "
                        f"{action}")
-                existing = {
-                    tuple(r) for r in conn.execute(
-                        f"SELECT {', '.join(quote_identifier(k) for k in pk)} "
-                        f"FROM {quote_identifier(table)}")
-                }
+                # Let SQLite apply the target columns' affinity, collation and
+                # NULL semantics. Keep the lookup and upsert in one transaction
+                # so later rows see earlier writes and no writer can intervene.
+                where = " AND ".join(f"{quote_identifier(k)} = ?" for k in pk)
+                lookup = f"SELECT 1 FROM {quote_identifier(table)} WHERE {where} LIMIT 1"
+                key_indices = [columns.index(k) for k in pk]
+                if not conn.in_transaction:
+                    conn.execute("BEGIN IMMEDIATE")
             else:
                 sql = (f"INSERT INTO {quote_identifier(table)} ({col_sql}) "
                        f"VALUES ({placeholders})")
-                existing = set()
-            seen_in_batch: set[tuple] = set()
             for row in good:
                 values = [_to_db_value(row.get(c)) for c in columns]
-                conn.execute(sql, values)
+                exists = False
                 if pk:
-                    key = tuple(_to_db_value(row.get(k)) for k in pk)
-                    if key in existing or key in seen_in_batch:
-                        result.updated += 1
-                    else:
-                        result.inserted += 1
-                    seen_in_batch.add(key)
+                    key = [values[i] for i in key_indices]
+                    exists = conn.execute(lookup, key).fetchone() is not None
+                conn.execute(sql, values)
+                if exists:
+                    result.updated += 1
                 else:
                     result.inserted += 1
         conn.commit()

@@ -137,6 +137,21 @@ class TestTransform(unittest.TestCase):
         self.assertEqual(dedupe(rows, ["id"], keep="last")[0]["v"], "b")
         self.assertEqual(len(dedupe(rows)), 3)
 
+    def test_dedupe_ignores_nested_object_order(self):
+        first = {"items": [{"id": 1, "name": "a"}, {"id": 2}]}
+        last = {"items": [{"name": "a", "id": 1}, {"id": 2}]}
+        reversed_items = {"items": list(reversed(first["items"]))}
+        rows = [first, reversed_items, last]
+        for keep, chosen in [("first", first), ("last", last)]:
+            with self.subTest(keep=keep):
+                result = dedupe(rows, keep=keep)
+                self.assertEqual(result, [chosen, reversed_items])
+                self.assertEqual(list(result[0]["items"][0]), list(chosen["items"][0]))
+
+    def test_dedupe_distinguishes_nested_values(self):
+        rows = [{"obj": {"value": value}} for value in (True, 1, 1.0, "1", [], {})]
+        self.assertEqual(dedupe(rows), rows)
+
     def test_cast_types(self):
         rows = [{"id": "5", "amount": "12.5", "active": "yes", "note": ""}]
         out = cast_types(rows, {"id": "int", "amount": "float",

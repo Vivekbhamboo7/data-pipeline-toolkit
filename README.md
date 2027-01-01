@@ -157,6 +157,9 @@ python3 -m data_pipeline_toolkit value-counts sample_data/orders.csv status --to
 python3 -m data_pipeline_toolkit load sample_data/orders.csv app.db orders --primary-key order_id --rejects rejects.csv
 ```
 
+When comparing whole rows, `dedupe` ignores the order of keys in
+nested JSON objects. The order of items in arrays still matters.
+
 All input-reading commands automatically use tabs for `.tsv` (including
 uppercase extensions) and commas for `.csv`. Use `--delimiter` with a
 single non-newline character to override the CSV/TSV input delimiter.

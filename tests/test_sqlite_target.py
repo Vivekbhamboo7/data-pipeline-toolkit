@@ -66,6 +66,21 @@ class TestSqliteTarget(unittest.TestCase):
         self.assertEqual(cols, {"id": "INTEGER", "name": "TEXT",
                                 "score": "REAL"})
 
+    def test_inferred_text_key_keeps_leading_zeros_on_upsert(self):
+        rows = [{"id": "001", "name": "A"}, {"id": 1, "name": "B"}]
+        load_rows(self.db, "items", rows, primary_key="id")
+        self.assertEqual(self.fetch("SELECT id, name FROM items ORDER BY id"),
+                         [("001", "A"), ("1", "B")])
+
+    def test_inference_skips_nulls_without_reordering_columns(self):
+        rows = [{"code": None, "empty": None, "qty": None},
+                {"qty": 2, "code": "007", "cost": 1.5},
+                {"code": 8, "empty": None}]
+        load_rows(self.db, "items", rows)
+        columns = [(r[1], r[2]) for r in self.fetch("PRAGMA table_info(items)")]
+        self.assertEqual(columns, [("code", "TEXT"), ("empty", "TEXT"),
+                                   ("qty", "INTEGER"), ("cost", "REAL")])
+
     def test_upsert_updates_existing_key(self):
         load_rows(self.db, "orders", ROWS, schema=SCHEMA,
                   primary_key="order_id")

@@ -50,7 +50,7 @@ reporting), reimplemented in plain Python.
   (defaults < JSON file < `DPT_` environment variables) and a
   consistently formatted logger and a JSON-driven pipeline loader.
 - **CLI** (`cli.py`) — `profile`, `convert`, `dedupe`,
-  `value-counts` and `load` (into SQLite, with optional upsert key
+  `value-counts`, `aggregate` and `load` (into SQLite, with optional upsert key
   and reject file) commands over CSV/TSV/JSON files.
 
 The core uses only the Python standard library (Python 3.10+), so it
@@ -173,6 +173,28 @@ With `--schema columns.json`, both preview and regular loads validate input
 against a JSON array of `Column` definitions, for example
 `[{"name": "order_id", "type": "int", "nullable": false}]`.
 Use JSON input for typed values: CSV cells are read as strings.
+
+`aggregate INPUT GROUP_COLUMN VALUE_COLUMN --func sum|count|avg` prints
+a JSON array sorted by group (nulls last). For example, to sum the raw
+orders by status, including repeated rows:
+
+```bash
+python3 -m data_pipeline_toolkit aggregate sample_data/orders.csv status amount --func sum
+```
+
+```json
+[
+  {"status": "cancelled", "amount_sum": 499.0},
+  {"status": "delivered", "amount_sum": 7945.99},
+  {"status": "pending", "amount_sum": 599.0},
+  {"status": "shipped", "amount_sum": 5798.0}
+]
+```
+
+`sum` and `avg` use numeric values (CSV/TSV numbers are converted first).
+With no usable numbers a group gets `0` for sum or `null` for average.
+`count` counts non-null values, including empty strings. Both columns
+must exist on each row. An empty input produces `[]`.
 
 `value-counts` prints a JSON object in descending count order (ties keep
 their first-seen order). By default it shows up to 10 values with integer

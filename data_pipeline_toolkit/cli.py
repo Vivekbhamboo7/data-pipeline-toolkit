@@ -18,7 +18,7 @@ from pathlib import Path
 from .ingestion import read_csv, read_json, read_json_lines, write_csv, write_json
 from .schema import Column, Schema
 from .sqlite_target import load_rows
-from .transform import dedupe
+from .transform import cast_types, dedupe, group_by_aggregate
 
 
 def _read(path: str, delimiter: str | None = None) -> list[dict]:
@@ -111,6 +111,38 @@ def cmd_value_counts(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_aggregate(args: argparse.Namespace) -> int:
+    group, value, func = args.group_column, args.value_column, args.aggregation
+    field = f"{value}_{func}"
+    if field == group:
+        raise SystemExit(f"result column {field!r} conflicts with group column")
+    rows = []
+    for index, row in enumerate(_read(args.input, args.delimiter), 1):
+        for column in (group, value):
+            if column not in row:
+                raise SystemExit(f"row {index}: missing column {column!r}")
+        if isinstance(row[group], (dict, list)):
+            raise SystemExit(f"row {index}: expected a scalar in {group!r}")
+        # Keep the group label intact even when aggregating the group column.
+        rows.append({"key": row[group], "value": row[value]})
+
+    if func != "count" and Path(args.input).suffix.lower() in (".csv", ".tsv"):
+        # CSV/TSV fields arrive as strings; the helper aggregates only numbers.
+        rows = cast_types(rows, {"value": "float"}, on_error="null")
+    grouped = group_by_aggregate(rows, ["key"], {"value": func})
+    result = [{group: row["key"], field: row[f"value_{func}"]} for row in grouped]
+    try:
+        result.sort(key=lambda row: (row[group] is None, row[group]))
+    except TypeError:
+        # Mixed JSON numbers and strings are not directly comparable.
+        result.sort(key=lambda row: (row[group] is None, str(row[group])))
+    try:
+        print(json.dumps(result, indent=2, allow_nan=False))
+    except ValueError:
+        raise SystemExit("cannot represent non-finite values in JSON") from None
+    return 0
+
+
 def _read_load_schema(path: str) -> Schema:
     try:
         columns = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -186,6 +218,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--format", choices=("json", "table"), default="json",
                    help="output format (default: json)")
     p.set_defaults(func=cmd_value_counts)
+
+    p = sub.add_parser("aggregate", help="aggregate a column by group as sorted JSON")
+    _add_input_arguments(p)
+    p.add_argument("group_column")
+    p.add_argument("value_column")
+    p.add_argument("--func", dest="aggregation", choices=("sum", "count", "avg"),
+                   required=True)
+    p.set_defaults(func=cmd_aggregate)
 
     p = sub.add_parser("load", help="load CSV/TSV/JSON rows into a SQLite table")
     _add_input_arguments(p)

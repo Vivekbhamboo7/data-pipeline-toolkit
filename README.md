@@ -35,7 +35,8 @@ reporting), reimplemented in plain Python.
   template for upsert loads.
 - **Watermarks** (`watermark.py`) — JSON-backed per-source watermark
   store and a helper to filter only rows newer than the last load,
-  for incremental ETL.
+  for incremental ETL. Numeric IDs compare by value, so 10 follows 9.
+  An older batch leaves the saved progress unchanged.
 - **SQLite load target** (`sqlite_target.py`) — creates a table from
   a schema (or inferred types), inserts rows, upserts by primary key
   (`ON CONFLICT ... DO UPDATE`, the local equivalent of a warehouse

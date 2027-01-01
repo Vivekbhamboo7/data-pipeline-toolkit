@@ -58,11 +58,19 @@ def filter_new_rows(rows: list[dict[str, Any]], column: str, watermark: Any
     Comparison is string-based for ISO dates/timestamps and numeric for
     numbers, matching how source systems usually expose a change column.
     """
-    if watermark is None:
-        new_rows = list(rows)
-    else:
-        new_rows = [r for r in rows
-                    if r.get(column) is not None and str(r[column]) > str(watermark)]
     values = [r[column] for r in rows if r.get(column) is not None]
-    new_watermark = max(values, key=str) if values else watermark
-    return new_rows, new_watermark
+    # Use the same ordering for filtering and advancing the watermark.
+    # Keep the existing text comparison for dates and mixed input.
+    numeric = (watermark is None or isinstance(watermark, (int, float))) and all(
+        isinstance(value, (int, float)) for value in values)
+
+    def key(value: Any) -> Any:
+        return value if numeric else str(value)
+
+    if watermark is None:
+        return list(rows), max(values, key=key, default=None)
+
+    threshold = key(watermark)
+    new_rows = [r for r in rows
+                if r.get(column) is not None and key(r[column]) > threshold]
+    return new_rows, max((r[column] for r in new_rows), key=key, default=watermark)

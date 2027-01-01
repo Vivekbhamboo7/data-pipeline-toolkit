@@ -10,7 +10,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -78,6 +78,50 @@ class TestSqliteTarget(unittest.TestCase):
         self.assertEqual(
             self.fetch("SELECT amount FROM orders WHERE order_id = 1"),
             [(599.0,)])
+
+    def test_upsert_counts_use_the_existing_integer_key_in_dry_run_and_real_load(self):
+        load_rows(self.db, "items", [{"id": 1, "label": "old"}], primary_key="id")
+        batch = [{"id": "01", "label": "changed"},
+                 {"id": "2", "label": "new"},
+                 {"id": "02", "label": "latest"}]
+        preview = load_rows(self.db, "items", batch, primary_key="id", dry_run=True)
+        self.assertEqual(self.fetch("SELECT * FROM items"), [(1, "old")])
+        result = load_rows(self.db, "items", batch, primary_key="id")
+        self.assertEqual(self.fetch("SELECT * FROM items ORDER BY id"),
+                         [(1, "changed"), (2, "latest")])
+        self.assertEqual((result.inserted, result.updated), (1, 2))
+        self.assertEqual(preview, result)
+
+    def test_composite_key_respects_sqlite_collation(self):
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("CREATE TABLE items (shop TEXT COLLATE NOCASE, id INTEGER, "
+                         "label TEXT, PRIMARY KEY (shop, id))")
+        rows = [{"shop": "A", "id": 1, "label": "old"},
+                {"shop": "a", "id": "1", "label": "changed"},
+                {"shop": "B", "id": 1, "label": "other"}]
+        result = load_rows(self.db, "items", rows, primary_key=["shop", "id"])
+        self.assertEqual(self.fetch("SELECT COUNT(*) FROM items"), [(2,)])
+        self.assertEqual((result.inserted, result.updated), (2, 1))
+
+    def test_nulls_in_composite_keys_do_not_conflict(self):
+        rows = [{"shop": "B", "id": None, "label": "first"},
+                {"shop": "B", "id": None, "label": "second"}]
+        result = load_rows(self.db, "items", rows, primary_key=["shop", "id"])
+        self.assertEqual(self.fetch("SELECT COUNT(*) FROM items"), [(2,)])
+        self.assertEqual((result.inserted, result.updated), (2, 0))
+
+    def test_upsert_rolls_back_the_batch_after_a_constraint_error(self):
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT UNIQUE)")
+        rows = [{"id": 1, "label": "same"}, {"id": 2, "label": "same"}]
+        with self.assertRaises(sqlite3.IntegrityError):
+            load_rows(self.db, "items", rows, primary_key="id")
+        self.assertEqual(self.fetch("SELECT * FROM items"), [])
+
+    def test_primary_key_only_counts_existing_keys_as_updates(self):
+        result = load_rows(self.db, "items", [{"id": 1}, {"id": 1}], primary_key="id")
+        self.assertEqual((result.inserted, result.updated), (1, 1))
+        self.assertEqual(self.fetch("SELECT * FROM items"), [(1,)])
 
     def test_rejects_written_with_reason(self):
         rows = ROWS + [

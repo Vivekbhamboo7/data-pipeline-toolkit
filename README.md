@@ -41,7 +41,10 @@ reporting), reimplemented in plain Python.
   (`ON CONFLICT ... DO UPDATE`, the local equivalent of a warehouse
   MERGE), and writes rows that fail validation to a reject CSV with
   the reason instead of aborting the load. Returns inserted /
-  updated / rejected counts.
+  updated / rejected counts. Without a schema, the first non-null
+  value determines each new column's type. A column with only nulls
+  defaults to TEXT. A string ID such as `"001"` stays distinct from
+  a later integer `1` when the ID column starts with text.
 - **Pipeline runner** (`pipeline.py`) — chains named transformation
   steps, records row counts and timing per step, then runs schema
   validation and quality checks, can load the result into SQLite,

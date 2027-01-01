@@ -76,14 +76,13 @@ def _columns_for(rows: Sequence[Mapping[str, Any]],
     """Ordered (name, sql_type) pairs from the schema, else inferred."""
     if schema is not None:
         return [(c.name, _SQL_TYPES[c.type]) for c in schema.columns]
-    columns: dict[str, str] = {}
+    columns: dict[str, str | None] = {}
     for row in rows:
         for key, value in row.items():
-            if key not in columns:
+            # Reserve the column's position even if its first value is null.
+            if columns.setdefault(key, None) is None and value is not None:
                 columns[key] = _infer_type(value)
-            elif value is not None and columns[key] == "TEXT":
-                columns[key] = _infer_type(value)
-    return list(columns.items())
+    return [(key, sql_type or "TEXT") for key, sql_type in columns.items()]
 
 
 def create_table(conn: sqlite3.Connection, table: str,
